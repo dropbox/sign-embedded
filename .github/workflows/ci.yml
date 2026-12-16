@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn format:check
+      - run: yarn lint --deny-warnings
+      - run: yarn typecheck
+      - run: yarn test --run
+      - run: yarn build
+      # Smoke-test the built ESM bundle and package.json exports in plain Node (Vitest imports TS source).
+      - run: |
+          node --input-type=module -e "import { DropboxSign } from '@dropbox/sign-embedded'; new DropboxSign({ clientId: 'test' });"
+      - run: npm pack --dry-run
+
+  react:
+    name: React ${{ matrix.react }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        react: [17, 18, 19]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: yarn install --immutable
+      # Each job uses one matching React/ReactDOM runtime and declaration version.
+      - env:
+          REACT_MAJOR: ${{ matrix.react }}
+        run: yarn add -D "react@${REACT_MAJOR}" "react-dom@${REACT_MAJOR}" "@types/react@${REACT_MAJOR}" "@types/react-dom@${REACT_MAJOR}"
+      # The React 19 demo imports react-dom/client, which React 17 types do not provide.
+      - if: matrix.react == 17
+        run: rm -r demo/react
+      - run: yarn typecheck
+      - run: yarn test:react
+      - run: yarn build
+      # Smoke-test the built React entry and package.json exports in plain Node for each React major.
+      - run: node --input-type=module -e "await import('@dropbox/sign-embedded/react')"

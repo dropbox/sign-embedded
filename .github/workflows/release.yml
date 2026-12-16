@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Determine version and dist-tag
+        id: meta
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          tag="v${version}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "Tag ${tag} already exists. Bump package.json first." >&2
+            exit 1
+          fi
+          case "$version" in
+            *-alpha.*) dist_tag=alpha; is_prerelease=true ;;
+            *-beta.*) dist_tag=beta; is_prerelease=true ;;
+            *-rc.*) dist_tag=rc; is_prerelease=true ;;
+            *-*) echo "Unsupported prerelease tag in ${version}" >&2; exit 1 ;;
+            *) dist_tag=latest; is_prerelease=false ;;
+          esac
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=${dist_tag}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${is_prerelease}" >> "$GITHUB_OUTPUT"
+
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn prepublishOnly
+
+      # Uses npm Trusted Publishing (OIDC) with SLSA provenance; no NPM_TOKEN secret needed.
+      - name: Publish to npm
+        env:
+          DIST_TAG: ${{ steps.meta.outputs.dist_tag }}
+        run: npm publish --provenance --access public --tag "$DIST_TAG" --ignore-scripts
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          TARGET_SHA: ${{ github.sha }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+        run: |
+          args=(--target "$TARGET_SHA" --title "$TAG" --generate-notes)
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$TAG" "${args[@]}"

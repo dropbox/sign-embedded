@@ -1,0 +1,120 @@
+{
+  "name": "@dropbox/sign-embedded",
+  "version": "3.0.0-alpha.1",
+  "description": "Embed Dropbox Sign signature requests and templates from within your web application.",
+  "keywords": [
+    "dropbox",
+    "dropbox-sign",
+    "embedded",
+    "esignature",
+    "hellosign",
+    "react",
+    "signing"
+  ],
+  "homepage": "https://github.com/dropbox/sign-embedded#readme",
+  "bugs": {
+    "url": "https://github.com/dropbox/sign-embedded/issues"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dropbox/sign-embedded.git"
+  },
+  "bin": {
+    "sign-embedded-migrate": "./codemods/migrate.mjs"
+  },
+  "files": [
+    "dist",
+    "codemods/*.cjs",
+    "codemods/*.mjs",
+    "skills",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./dist/styles.css"
+  ],
+  "main": "./dist/sign-embedded.js",
+  "module": "./dist/sign-embedded.js",
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "react": [
+        "./dist/react.d.ts"
+      ],
+      "styles.css": [
+        "./dist/styles.css.d.ts"
+      ]
+    }
+  },
+  "unpkg": "./dist/sign-embedded.umd.js",
+  "jsdelivr": "./dist/sign-embedded.umd.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/sign-embedded.js",
+      "default": "./dist/sign-embedded.js"
+    },
+    "./styles.css": {
+      "types": "./dist/styles.css.d.ts",
+      "style": "./dist/styles.css",
+      "default": "./dist/styles.css"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js",
+      "default": "./dist/react.js"
+    },
+    "./codemods/v2-to-v3": "./codemods/v2-to-v3.cjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "start": "vite --open /demo/",
+    "build": "vite build && yarn build:types",
+    "build:types": "rolldown -c rolldown.config.ts",
+    "test": "vitest",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "typecheck": "tsc",
+    "test:react": "vitest run src/react",
+    "prepublishOnly": "yarn build && yarn typecheck && yarn lint --deny-warnings && yarn format:check && yarn test --run"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@types/jscodeshift": "^17.3.0",
+    "@types/jsdom": "^30.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jscodeshift": "^17.4.1",
+    "jsdom": "^31.0.1",
+    "lint-staged": "^17.7.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rolldown": "^1.4.0",
+    "rolldown-plugin-dts": "^0.30.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^17.0.0 || ^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,mjs,cjs}": "yarn run lint",
+    "*": "oxfmt --no-error-on-unmatched-pattern"
+  },
+  "packageManager": "yarn@4.19.0"
+}

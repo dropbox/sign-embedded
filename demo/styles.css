@@ -1,0 +1,163 @@
+:root {
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: #1e1919;
+  background: #f7f5f2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 48px 20px;
+}
+
+main {
+  width: min(100%, 640px);
+  margin: 0 auto;
+  padding: 32px;
+  background: #fff;
+  border: 1px solid #d7d2cb;
+  border-radius: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.intro {
+  margin: 8px 0 28px;
+  color: #6b625a;
+}
+
+form {
+  display: grid;
+  gap: 10px;
+}
+
+label {
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 11px 12px;
+  font: inherit;
+  border: 1px solid #8f8881;
+  border-radius: 4px;
+}
+
+input:focus {
+  outline: 2px solid #0061ff;
+  outline-offset: 1px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+button {
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #0061ff;
+  border: 1px solid #0061ff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button.secondary {
+  color: #1e1919;
+  background: #fff;
+  border-color: #8f8881;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 24px 0 0;
+  color: #6b625a;
+}
+
+a {
+  color: #0061ff;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+}
+
+.demos {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.modes {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #d7d2cb;
+  border-radius: 4px;
+}
+
+.modes legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+label.mode {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-weight: 400;
+}
+
+label.mode input {
+  width: auto;
+  margin: 0;
+}
+
+.inline-session {
+  height: 640px;
+  margin-top: 24px;
+  border: 1px solid #d7d2cb;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.log {
+  margin-top: 28px;
+}
+
+.log h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.log ol {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  margin: 0;
+  padding-left: 2.5em;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
