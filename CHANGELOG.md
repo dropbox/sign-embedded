@@ -37,7 +37,8 @@ built-in TypeScript types, an optional React entry point, and zero runtime depen
 - **Browser support:** Requires Chrome 111+, Edge 111+, Firefox 114+, Safari 16.4+, or iOS Safari
   16.4+. Dropped Internet Explorer support and bundled polyfills.
 - **Stricter option validation and URL params:** Invalid option types (such as non-boolean flags,
-  non-positive `timeout`, or `null` for `whiteLabeling`) now throw a `TypeError`. SDK-managed query
+  non-positive `timeout`, or `null` for `whiteLabeling`) now throw a `TypeError`. An option set to
+  `undefined` keeps its default, so it is not an override. SDK-managed query
   parameters on the iframe URL replace existing duplicates (`set()`) instead of appending.
 - **Message filtering:** Incoming `postMessage` events are now accepted only when they match the
   iframe's origin, come from the active iframe's `contentWindow`, and use the `hellosign:` message

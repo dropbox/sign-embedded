@@ -251,6 +251,29 @@ describe('DropboxSign', () => {
       expect(openClient().searchParams.get('client_id')).toBe(mockGuid);
     });
 
+    test('treats options set to undefined as omitted', () => {
+      const redirectTo = 'https://example.com/done';
+      client = new DropboxSign({
+        clientId: mockGuid,
+        allowCancel: undefined,
+        timeout: undefined,
+        redirectTo,
+      });
+
+      const url = openClient(mockSignURL, {
+        clientId: undefined,
+        allowCancel: undefined,
+        allowViewportOverride: undefined,
+        debug: undefined,
+        timeout: undefined,
+        redirectTo: undefined,
+      });
+
+      expect(url.searchParams.get('client_id')).toBe(mockGuid);
+      expect(url.searchParams.get('redirect_url')).toBe(redirectTo);
+      expect(url.searchParams.get('debug')).toBe('0');
+    });
+
     test('requires the client ID to be a string', () => {
       client = createClientWithInvalidOptions({ clientId: 42 });
 

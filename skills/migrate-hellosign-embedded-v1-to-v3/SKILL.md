@@ -7,7 +7,7 @@ description: Use when migrating a codebase from `hellosign-embedded` 1.x (the `H
 
 V1 was a global singleton that took one options bag and one `messageListener`. V3 is a class with
 event listeners. The rewrite changes structure, so do it by hand, one call site at a time. Do not
-run the v2 codemod on v1 code.
+run the package's `sign-embedded-migrate` codemod; it does not handle v1 code.
 
 The installed package is the source of truth. When a statement here conflicts with
 `node_modules/@dropbox/sign-embedded/README.md` or `dist/index.d.ts`, trust the package.
@@ -15,8 +15,8 @@ The installed package is the source of truth. When a statement here conflicts wi
 ## 1. Confirm the version and take inventory
 
 Check the `hellosign-embedded` version in `package.json` or the lockfile, or the version in a CDN
-script URL. A 2.x version (`new HelloSign({ clientId })` with `client.open(url, options)`) needs the
-`migrate-hellosign-embedded-v2-to-v3` skill and its codemod instead.
+script URL. This skill covers 1.x only. If the project uses another major version, stop and tell the
+user.
 
 Search the code, excluding `node_modules`:
 
@@ -112,7 +112,7 @@ client.open(signUrl, {
 | `skipDomainVerification`                                  | `testMode` (`skipDomainVerification` still works as a deprecated alias)                                                                                                      |
 | `container`                                               | `container` (must be an `HTMLElement`)                                                                                                                                       |
 | `height`                                                  | Removed. Give the container a CSS height; inline mode fills it, with a minimum height of 400px.                                                                              |
-| `whiteLabelingOptions`                                    | `whiteLabeling` (same snake-case keys; the leading `#` is optional; applies to signing only)                                                                                 |
+| `whiteLabelingOptions`                                    | `whiteLabeling` (same snake-case keys)                                                                                                                                       |
 | `healthCheckTimeoutMs`                                    | `timeout`. It defaults to 30000 and applies only to signing URLs. On expiry it emits `error` with `{ code: 'initialization_timeout' }` and closes without calling `alert()`. |
 | `hideHeader`, `requester`, `finalButtonText`, `uxVersion` | Removed; the current product ignores them. Delete them and tell the user.                                                                                                    |
 
@@ -157,7 +157,11 @@ and `message`.
 - **Reopening.** V1 reused its single iframe when `open()` was called again. V3 closes the current
   session first, so `close` fires before the new session's `open`.
 - **CSS.** Import `@dropbox/sign-embedded/styles.css` once, or link `dist/styles.css`. V1 used
-  inline styles. The modal looks different, and its old DOM ids no longer exist.
+  inline styles. The modal looks different, and its old DOM ids no longer exist. The subpath
+  resolves only through package `exports`, so `eslint-plugin-import`'s `node` resolver reports
+  `import/no-unresolved`; add it to that rule's `ignore` list.
+- **ESM only.** Jest with `babel-jest` needs `@dropbox/sign-embedded` in the
+  `transformIgnorePatterns` allow-list, or it fails with `SyntaxError: Unexpected token 'export'`.
 - **Navigation warning.** After `ready`, v3 registers a native `beforeunload` prompt until `sign`,
   `send`, `createTemplate`, `decline`, `reassign`, or close.
 - **Product flow.** V3 identifies itself as a modern client, so signers can get the current signer
@@ -165,8 +169,6 @@ and `message`.
   Leave redirect landing pages alone.
 - **Browsers and SSR.** The baseline is Chrome or Edge 111+, Firefox 114+, and Safari or iOS 16.4+,
   with no IE. Call `open()` only in the browser.
-- **Not durable.** Client events update the UI. Server-side state must come from Dropbox Sign API
-  callbacks. Flag any v1 code that writes to a database from `messageListener` alone.
 
 ## 4. Verify
 
