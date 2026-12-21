@@ -71,7 +71,16 @@ const isMember = (node) =>
 
 const capitalize = (name) => name[0].toUpperCase() + name.slice(1);
 
+/** A mention in prose or generated code, not a class name such as `x-hellosign-embedded`. */
+const MENTION = /(^|[^\w-])hellosign-embedded(?![\w-])/;
+
+/** Globals v2 never had (v1 API and the embedded app's own frame code). */
+const NON_V2_GLOBAL = /\bHelloSign\.(?:XWM|EVENT_\w+|init)\b/;
+
 module.exports = function transform(file, api, options = {}) {
+  // Skip unrelated files before parsing, so unparseable ones (for example some `.d.ts`) are not errors.
+  if (!file.source.includes(OLD_SOURCE) && !file.source.includes('HelloSign')) return null;
+
   const j = api.jscodeshift.withParser(/\.[cm]?ts$/.test(file.path) ? 'ts' : 'tsx');
   const root = j(file.source);
   const report = (node, message) => api.report(`line ${node.loc?.start.line ?? '?'}: ${message}`);
@@ -79,9 +88,23 @@ module.exports = function transform(file, api, options = {}) {
     typeof value === 'string' && (value === OLD_SOURCE || value.startsWith(`${OLD_SOURCE}/`));
 
   // Usage the codemod never rewrites. These need a human decision.
+  const reportMention = (node) =>
+    report(
+      node,
+      'string mentions hellosign-embedded (generated code, docs, or a CDN URL): update it by hand',
+    );
+  root.find(j.TemplateLiteral).forEach(({ node }) => {
+    if (node.quasis.some((quasi) => MENTION.test(quasi.value.raw))) reportMention(node);
+  });
   root.find(j.Literal).forEach(({ node, parent }) => {
     if (typeof node.value === 'string' && node.value.includes(`${OLD_SOURCE}:`)) {
       report(node, 'v2 debug namespace: v3 ignores localStorage.debug; pass `logLevel` instead');
+    } else if (
+      typeof node.value === 'string' &&
+      !isOldModule(node.value) &&
+      MENTION.test(node.value)
+    ) {
+      reportMention(node);
     }
     if (!isOldModule(node.value)) return;
 
@@ -105,16 +128,17 @@ module.exports = function transform(file, api, options = {}) {
     } else {
       report(
         node,
-        'module reference (for example `jest.mock`): update it to @dropbox/sign-embedded',
+        'module reference (for example `jest.mock`): update it to @dropbox/sign-embedded if it names the npm module',
       );
     }
   });
+  const windowMessage = NON_V2_GLOBAL.test(file.source)
+    ? 'window.HelloSign: members v2 never had (`init`, `XWM`, `EVENT_*`); not v2 code, leave it'
+    : 'window.HelloSign: the v3 UMD global is window.DropboxSignEmbedded.DropboxSign';
   root
     .find(j.MemberExpression, { property: { name: 'HelloSign' } })
     .filter(({ node }) => node.object.type === 'Identifier' && node.object.name === 'window')
-    .forEach(({ node }) =>
-      report(node, 'window.HelloSign: the v3 UMD global is window.DropboxSignEmbedded.DropboxSign'),
-    );
+    .forEach(({ node }) => report(node, windowMessage));
 
   const imports = root
     .find(j.ImportDeclaration)
@@ -197,6 +221,12 @@ module.exports = function transform(file, api, options = {}) {
   const migrateNamespaceMember = (path, qualifierName) => {
     const name = path.node.right.name;
     const parent = path.parent.node;
+    if (name === 'HelloSign' && parent.type === 'TSQualifiedName' && parent.left === path.node) {
+      // `HelloSign.HelloSign.X` (the @types default export's namespace) is `HelloSign.X`.
+      parent.left = path.node.left;
+      migrateNamespaceMember(path.parent, qualifierName);
+      return;
+    }
     if (TYPES[name]) {
       path.replace(j.identifier(localFor(typeImports, TYPES[name])));
     } else if (name === 'HelloSign') {

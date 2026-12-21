@@ -234,7 +234,7 @@ jest.mock('hellosign-embedded');
 import x from 'hellosign-embedded/umd/embedded.production.min.js';
 `).reports,
     ).toEqual([
-      'line 2: module reference (for example `jest.mock`): update it to @dropbox/sign-embedded',
+      'line 2: module reference (for example `jest.mock`): update it to @dropbox/sign-embedded if it names the npm module',
       'line 3: deep import: migrate it manually',
     ]);
     expect(run(`declare module 'hellosign-embedded';\n`, 'types.d.ts').reports).toEqual([
@@ -310,5 +310,44 @@ export const EN = locales.EN_US;
 `,
     );
     expect(reports).toEqual([]);
+  });
+
+  it('collapses `HelloSign.HelloSign.X` types from the @types default export', () => {
+    const { output, reports } = run(
+      `import HelloSign from 'hellosign-embedded';
+type Locale = HelloSign.HelloSign.Locales[keyof HelloSign.HelloSign.Locales];
+let o: HelloSign.HelloSign.Options;
+`,
+      'locale.ts',
+    );
+
+    expect(output).toContain('type Locale = typeof locales[keyof typeof locales];');
+    expect(output).toContain('let o: DropboxSignOptions;');
+    expect(output).not.toContain('DropboxSign.');
+    expect(reports).toEqual([]);
+  });
+
+  it('reports strings that mention the package, but not class names', () => {
+    const { reports } = run(`const a = 'import HelloSign from "hellosign-embedded";';
+const b = \`<script src="https://cdn.example.com/hellosign-embedded.min.js">\`;
+const c = '.x-hellosign-embedded__iframe';
+`);
+
+    const message =
+      'string mentions hellosign-embedded (generated code, docs, or a CDN URL): update it by hand';
+    expect(reports).toEqual([`line 2: ${message}`, `line 1: ${message}`]);
+  });
+
+  it('tells window.HelloSign usage that is not v2 apart from the v2 UMD global', () => {
+    expect(run(`if (window.HelloSign) HelloSign.XWM.send('done');\n`).reports).toEqual([
+      'line 1: window.HelloSign: members v2 never had (`init`, `XWM`, `EVENT_*`); not v2 code, leave it',
+    ]);
+  });
+
+  it('skips unrelated files without parsing them', () => {
+    expect(run('declare const x: number = 1 +;\n', 'unrelated.d.ts')).toEqual({
+      output: null,
+      reports: [],
+    });
   });
 });

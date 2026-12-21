@@ -20,6 +20,10 @@ import { createLogger, type Logger } from './utils/logger';
 
 const CANCEL_REQUEST_TIMEOUT = 3_000;
 
+/** An option set to `undefined` keeps its default instead of overriding it. */
+const definedOptions = <T extends object>(options: T): T =>
+  Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as T;
+
 /**
  * Embeds Dropbox Sign signing, requesting, and template workflows in the browser.
  *
@@ -93,7 +97,7 @@ export class DropboxSign<
       allowViewportOverride: false,
       iframeTitle: 'Dropbox Sign Embedded',
       closeButtonLabel: 'Close',
-      ...baseOptions,
+      ...definedOptions(baseOptions),
     };
     this.#clientId = clientId;
     this.#log = createLogger(logLevel);
@@ -137,7 +141,7 @@ export class DropboxSign<
 
     const config = validateConfig({
       ...this.#baseOptions,
-      ...sessionOptions,
+      ...definedOptions(sessionOptions),
       clientId,
       testMode,
     });
