@@ -15,8 +15,7 @@ function useDropboxSignClient(options: UseDropboxSignOptions, trackState: boolea
   const mounted = useRef(false);
   const replaying = useRef(false);
   const unmounted = useRef(false);
-  const [isOpen, setIsOpen] = useState(false);
-  const [isReady, setIsReady] = useState(false);
+  const [{ isOpen, isReady }, setState] = useState({ isOpen: false, isReady: false });
 
   useBrowserEffect(() => {
     latest.current = options;
@@ -31,8 +30,13 @@ function useDropboxSignClient(options: UseDropboxSignOptions, trackState: boolea
 
   const syncState = useCallback(() => {
     if (trackState && !unmounted.current) {
-      setIsOpen(client.current?.isOpen ?? false);
-      setIsReady(client.current?.isReady ?? false);
+      const next = {
+        isOpen: client.current?.isOpen ?? false,
+        isReady: client.current?.isReady ?? false,
+      };
+      setState((prev) =>
+        prev.isOpen === next.isOpen && prev.isReady === next.isReady ? prev : next,
+      );
     }
   }, [trackState]);
 
