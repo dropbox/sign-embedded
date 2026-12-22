@@ -114,7 +114,7 @@ import { DropboxSignModal, DropboxSignInline } from '@dropbox/sign-embedded/reac
 import '@dropbox/sign-embedded/styles.css';
 
 // Render conditionally to open and close the default modal.
-function SigningModal({ signUrl, onClose }) {
+function SigningModal({ signUrl, onClose }: { signUrl: string; onClose: () => void }) {
   return (
     <DropboxSignModal
       url={signUrl}
@@ -127,7 +127,7 @@ function SigningModal({ signUrl, onClose }) {
 }
 
 // Inline mode has no modal UI. Give its container a height.
-function SigningPage({ signUrl }) {
+function SigningPage({ signUrl }: { signUrl: string }) {
   return (
     <DropboxSignInline
       url={signUrl}
@@ -163,7 +163,7 @@ For imperative control, use `useDropboxSign`:
 ```tsx
 import { useDropboxSign } from '@dropbox/sign-embedded/react';
 
-function SigningButton({ signUrl }) {
+function SigningButton({ signUrl }: { signUrl: string }) {
   const { open, close, isOpen, isReady } = useDropboxSign({
     clientId: 'your API app client ID',
     testMode: true,
