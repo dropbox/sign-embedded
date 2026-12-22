@@ -162,8 +162,10 @@ For imperative control, use `useDropboxSign`:
 
 ```tsx
 import { useDropboxSign } from '@dropbox/sign-embedded/react';
+import { useRef } from 'react';
 
-function SigningButton({ signUrl }: { signUrl: string }) {
+function SigningPanel({ signUrl }: { signUrl: string }) {
+  const container = useRef<HTMLDivElement>(null);
   const { open, close, isOpen, isReady } = useDropboxSign({
     clientId: 'your API app client ID',
     testMode: true,
@@ -172,9 +174,10 @@ function SigningButton({ signUrl }: { signUrl: string }) {
 
   return (
     <>
-      <button onClick={() => open(signUrl)}>Sign</button>
+      <button onClick={() => open(signUrl, { container: container.current! })}>Sign</button>
       {isOpen && !isReady && <span>Loading...</span>}
       {isOpen && <button onClick={close}>Close signing</button>}
+      <div ref={container} style={{ height: 600 }} />
     </>
   );
 }
