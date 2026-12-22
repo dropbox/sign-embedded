@@ -77,7 +77,7 @@
   color: var(--dropbox-sign-embedded-close-color, var(--dig-color__text__base, #1a1918));
   background-color: var(
     --dropbox-sign-embedded-close-background,
-    var(--dig-color__background__base, #fff)
+    var(--dropbox-sign-embedded-surface-color, var(--dig-color__background__base, #fff))
   );
   box-shadow: var(
     --dropbox-sign-embedded-close-shadow,
@@ -95,12 +95,33 @@
   );
 }
 
+/* Hover and active tint the resting background with the icon color, so they follow any theme. */
 .x-hellosign-embedded__modal-close-button:hover {
-  background-color: var(--dropbox-sign-embedded-close-hover-background, #f6f6f8);
+  background-color: var(
+    --dropbox-sign-embedded-close-hover-background,
+    color-mix(
+      in srgb,
+      var(--dropbox-sign-embedded-close-color, var(--dig-color__text__base, #1a1918)) 4%,
+      var(
+        --dropbox-sign-embedded-close-background,
+        var(--dropbox-sign-embedded-surface-color, var(--dig-color__background__base, #fff))
+      )
+    )
+  );
 }
 
 .x-hellosign-embedded__modal-close-button:active {
-  background-color: var(--dropbox-sign-embedded-close-active-background, #f1f1f4);
+  background-color: var(
+    --dropbox-sign-embedded-close-active-background,
+    color-mix(
+      in srgb,
+      var(--dropbox-sign-embedded-close-color, var(--dig-color__text__base, #1a1918)) 6%,
+      var(
+        --dropbox-sign-embedded-close-background,
+        var(--dropbox-sign-embedded-surface-color, var(--dig-color__background__base, #fff))
+      )
+    )
+  );
   transition: none;
 }
 

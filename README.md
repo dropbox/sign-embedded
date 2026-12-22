@@ -232,7 +232,7 @@ properties for visual overrides:
   --dropbox-sign-embedded-overlay-color: rgb(0 0 0 / 65%);
   --dropbox-sign-embedded-surface-radius: 12px;
   --dropbox-sign-embedded-surface-shadow: 0 16px 48px rgb(0 0 0 / 20%);
-  --dropbox-sign-embedded-close-background: white;
+  --dropbox-sign-embedded-close-background: rgb(240 244 255);
 }
 ```
 
@@ -249,6 +249,9 @@ than on a nested wrapper element.
 | Close button | `--dropbox-sign-embedded-close-color`, `--dropbox-sign-embedded-close-background`, `--dropbox-sign-embedded-close-hover-background`, `--dropbox-sign-embedded-close-active-background`, `--dropbox-sign-embedded-close-radius`, `--dropbox-sign-embedded-close-shadow` |
 | Focus        | `--dropbox-sign-embedded-focus-ring`                                                                                                                                                                                                                                   |
 | Motion       | `--dropbox-sign-embedded-enter-duration`, `--dropbox-sign-embedded-enter-easing`, `--dropbox-sign-embedded-interaction-duration`, `--dropbox-sign-embedded-interaction-easing`                                                                                         |
+
+Unless set, the close button background follows the surface color, and its hover and active
+backgrounds are tints of the close color over it.
 
 ## Lifecycle and events
 
