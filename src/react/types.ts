@@ -1,6 +1,6 @@
 import type { CSSProperties, HTMLAttributes } from 'react';
 
-import type { DropboxSignOpenArguments } from '../config';
+import type { DropboxSignOpenArguments } from '../base/config';
 import type { DropboxSignOptions, EventMap } from '../index';
 
 /** The vanilla client's events, exposed as React callback props with unchanged payloads. */

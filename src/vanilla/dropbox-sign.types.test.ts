@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, test } from 'vitest';
 
-import { DropboxSign, type DropboxSignOptions, type LogLevel, type OpenOptions } from './index';
+import { DropboxSign, type DropboxSignOptions, type LogLevel, type OpenOptions } from '../index';
 
 const url = 'https://example.com';
 

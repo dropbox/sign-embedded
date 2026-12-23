@@ -1,7 +1,7 @@
 import { fireEvent, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import pkg from '../package.json';
+import pkg from '../../package.json';
 import {
   DropboxSign,
   eventTypes,
@@ -11,7 +11,7 @@ import {
   type DropboxSignOptions,
   type OpenOptions,
   type WhiteLabelingOptions,
-} from './index';
+} from '../index';
 
 const mockGuid = 'abcdef0123456789abcdef0123456789';
 const mockSignURL = `https://app.hellosign.com/editor/embeddedSign?signature_id=${mockGuid}`;
