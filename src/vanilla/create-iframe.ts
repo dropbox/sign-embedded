@@ -1,14 +1,12 @@
 import { classnames, dataAttributes, iframeName } from '../base/iframe-attributes';
 
 interface BaseIframeParams {
-  url: string;
   title: string;
 }
 
-const createIframe = ({ url, title }: BaseIframeParams) => {
+const createIframe = ({ title }: BaseIframeParams) => {
   const iframe = document.createElement('iframe');
   iframe.classList.add(classnames.IFRAME);
-  iframe.setAttribute('src', url);
   iframe.setAttribute('title', title);
   iframe.setAttribute('name', iframeName);
   iframe.setAttribute('scrolling', 'no');
@@ -38,7 +36,6 @@ interface ModalIframeParams extends BaseIframeParams {
 
 // The dialog is named, but it does not yet manage focus, trap focus, or handle Escape.
 export const createModalIframe = ({
-  url,
   title,
   allowCancel,
   onCloseClick,
@@ -64,21 +61,21 @@ export const createModalIframe = ({
 
   container.appendChild(dialog);
 
-  const closeButton = document.createElement('button');
-  closeButton.type = 'button';
-  closeButton.className = classnames.MODAL_CLOSE_BTN;
-  closeButton.setAttribute('aria-label', closeButtonLabel);
-  closeButton.setAttribute(dataAttributes.MODAL_CLOSE_BUTTON, '');
-  closeButton.addEventListener('click', onCloseClick);
-
   if (allowCancel) {
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = classnames.MODAL_CLOSE_BTN;
+    closeButton.setAttribute('aria-label', closeButtonLabel);
+    closeButton.setAttribute(dataAttributes.MODAL_CLOSE_BUTTON, '');
+    closeButton.addEventListener('click', onCloseClick);
+
     const closeButtonContainer = document.createElement('div');
     closeButtonContainer.className = classnames.MODAL_CLOSE;
     closeButtonContainer.appendChild(closeButton);
     dialog.appendChild(closeButtonContainer);
   }
 
-  const iframe = createIframe({ url, title });
+  const iframe = createIframe({ title });
   dialog.append(iframe);
 
   return { container, iframe };
