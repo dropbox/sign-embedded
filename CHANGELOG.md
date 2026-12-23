@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0-alpha.2
+
+No changes to the package since 3.0.0-alpha.1. This release is published through npm Trusted
+Publishing.
+
 ## 3.0.0-alpha.1
 
 `@dropbox/sign-embedded` v3 replaces `hellosign-embedded` v2 (`2.12.3`) with a new package name,
