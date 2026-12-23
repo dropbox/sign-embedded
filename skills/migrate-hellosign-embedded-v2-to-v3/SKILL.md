@@ -28,7 +28,8 @@ Search for these before changing anything (`rg -n`, excluding `node_modules`):
 - CSS overrides for `.x-hellosign-embedded*` classes.
 
 If the project uses React, tell the user that `@dropbox/sign-embedded/react` provides
-`DropboxSignModal`, `DropboxSignInline`, and `useDropboxSign`. **Do not convert components to them
+`DropboxSignModal` and `DropboxSignInline`. Both accept a `url` prop or a `DropboxSignHandle` ref
+for imperative control. **Do not convert components to them
 unless the user explicitly asks.** The vanilla client works in React unchanged.
 
 ## 2. Swap the dependency

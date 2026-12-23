@@ -31,7 +31,8 @@ Search the code, excluding `node_modules`:
 - `@types/hellosign-embedded`.
 
 If the project uses React, tell the user that `@dropbox/sign-embedded/react` provides
-`DropboxSignModal`, `DropboxSignInline`, and `useDropboxSign`. **Do not convert to them unless the
+`DropboxSignModal` and `DropboxSignInline`. Both accept a `url` prop or a `DropboxSignHandle` ref
+for imperative control. **Do not convert to them unless the
 user explicitly asks.** Migrate to the vanilla client by default.
 
 ## 2. Swap the dependency

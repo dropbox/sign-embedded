@@ -46,8 +46,8 @@ built-in TypeScript types, an optional React entry point, and zero runtime depen
 
 ### Added
 
-- **React entry point (`@dropbox/sign-embedded/react`):** Adds `DropboxSignModal`,
-  `DropboxSignInline`, and `useDropboxSign` for React 17, 18, and 19 (optional peer dependency).
+- **React entry point.** `@dropbox/sign-embedded/react` provides `DropboxSignModal` and
+  `DropboxSignInline` for React 17, 18, and 19.
 - **TypeScript types and source maps:** Ships built-in `.d.ts` declarations for `.`, `./react`, and
   `./styles.css`, plus JavaScript source maps.
 - **Accessibility options:** Adds `iframeTitle`, `dialogLabel`, and `closeButtonLabel` with
