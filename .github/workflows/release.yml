@@ -48,9 +48,12 @@ jobs:
       - run: yarn prepublishOnly
 
       # Uses npm Trusted Publishing (OIDC) with SLSA provenance; no NPM_TOKEN secret needed.
+      # shortcut: NPM_TOKEN is only for the first publish, since Trusted Publishing needs an
+      # existing package. Delete the secret and this line once Trusted Publishing is set up.
       - name: Publish to npm
         env:
           DIST_TAG: ${{ steps.meta.outputs.dist_tag }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public --tag "$DIST_TAG" --ignore-scripts
 
       - name: Create GitHub Release
