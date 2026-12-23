@@ -1,10 +1,11 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 import { define, target } from './build.config.ts';
 
 export default defineConfig({
   define,
   test: {
+    exclude: [...configDefaults.exclude, '**/*.browser.test.*'],
     environment: 'jsdom',
     environmentOptions: {
       jsdom: {
