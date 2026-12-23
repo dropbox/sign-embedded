@@ -56,41 +56,7 @@ export const render = async (element: ReactElement) => {
   };
 };
 
-interface RenderHookOptions<Props> {
-  initialProps?: NoInfer<Props>;
-  wrapper?: React.ComponentType<{ children?: React.ReactNode }>;
-}
-
-export async function renderHook<Result, Props = undefined>(
-  useHook: (props: Props) => Result,
-  options?: RenderHookOptions<Props>,
-) {
-  const result = { current: undefined as Result };
-  const Wrapper = options?.wrapper;
-
-  function Harness({ hookProps }: { hookProps: Props }) {
-    const value = useHook(hookProps);
-    React.useLayoutEffect(() => {
-      result.current = value;
-    });
-    return null;
-  }
-
-  const wrap = (hookProps: Props) => {
-    const node = <Harness hookProps={hookProps} />;
-    return Wrapper ? <Wrapper>{node}</Wrapper> : node;
-  };
-
-  const view = await render(wrap(options?.initialProps as Props));
-
-  return {
-    result,
-    rerender: (nextProps: Props) => view.rerender(wrap(nextProps)),
-    unmount: view.unmount,
-  };
-}
-
-// Wrap synchronous calls that can update hook state.
+// Wrap synchronous calls that can update React state.
 export const run = (callback: () => void) => {
   act(() => {
     callback();

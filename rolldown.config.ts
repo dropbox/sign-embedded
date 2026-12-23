@@ -1,6 +1,8 @@
 import { defineConfig } from 'rolldown';
 import { dts } from 'rolldown-plugin-dts';
 
+import { define, target } from './build.config.ts';
+
 export default defineConfig([
   {
     input: { index: 'src/index.ts', react: 'src/react/index.ts' },
@@ -21,21 +23,20 @@ export default defineConfig([
     ],
   },
   {
-    input: 'src/react/index.ts',
-    external: ['react'],
+    // Both ESM entries must use the same session code and viewport registry.
+    input: { 'sign-embedded': 'src/index.ts', react: 'src/react/index.ts' },
+    external: ['react', 'react-dom'],
     checks: { moduleLevelDirective: false },
-    plugins: [
-      {
-        name: 'react-core-entry',
-        resolveId(source, importer) {
-          if (source === '../index' && /[\\/]src[\\/]react[\\/]/.test(importer ?? '')) {
-            return { id: './sign-embedded.js', external: true };
-          }
-        },
-      },
-    ],
+    moduleTypes: { '.css': 'empty' }, // Vite emits the stylesheet with the UMD bundle.
+    transform: {
+      // Node ESM cannot resolve React 17's extensionless react/jsx-runtime.
+      jsx: 'react',
+      inject: { React: ['react', '*'] },
+      target,
+      define,
+    },
     output: {
-      file: 'dist/react.js',
+      dir: 'dist',
       format: 'es',
       minify: true,
       sourcemap: true,

@@ -1,12 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
-import packageJson from './package.json' with { type: 'json' };
+import { define, target } from './build.config.ts';
 
 export default defineConfig({
-  define: {
-    __PKG_NAME__: JSON.stringify(packageJson.name),
-    __PKG_VERSION__: JSON.stringify(packageJson.version),
-  },
+  define,
   test: {
     environment: 'jsdom',
     environmentOptions: {
@@ -16,14 +13,13 @@ export default defineConfig({
     },
   },
   build: {
-    // baseline-widely-available for 2026
-    target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+    target,
     lib: {
       entry: 'src/index.ts',
       name: 'DropboxSignEmbedded',
-      formats: ['es', 'umd'],
+      formats: ['umd'],
       cssFileName: 'styles',
-      fileName: (format) => (format === 'es' ? 'sign-embedded.js' : 'sign-embedded.umd.js'),
+      fileName: () => 'sign-embedded.umd.js',
     },
     sourcemap: true,
   },

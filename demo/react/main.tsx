@@ -3,34 +3,25 @@ import {
   StrictMode,
   useCallback,
   useState,
+  useRef,
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import { eventTypes } from '../../src/base/events';
 import {
   DropboxSignInline,
   DropboxSignModal,
-  useDropboxSign,
+  type DropboxSignHandle,
   type DropboxSignEventHandlers,
 } from '../../src/react';
 
-type Mode = 'modal' | 'inline' | 'hook';
-
-const modes: Record<Mode, string> = {
+const modes = {
   modal: 'DropboxSignModal',
   inline: 'DropboxSignInline',
-  hook: 'useDropboxSign',
 };
-
-interface Session {
-  id: number;
-  mode: Exclude<Mode, 'hook'>;
-  url: string;
-  clientId: string;
-}
+type Mode = keyof typeof modes;
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -71,66 +62,53 @@ class SessionBoundary extends Component<
 
 function App() {
   const [mode, setMode] = useState<Mode>('modal');
-  const [session, setSession] = useState<Session | null>(null);
+  const [control, setControl] = useState<'ref' | 'url'>('ref');
+  const [clientId, setClientId] = useState(() => localStorage.getItem('clientId') ?? '');
+  const [url, setUrl] = useState<string>();
+  const [isOpen, setOpen] = useState(false);
+  const [resetCount, setResetCount] = useState(0);
+  const signing = useRef<DropboxSignHandle>(null);
   const [log, setLog] = useState<string[]>([]);
 
   const record = useCallback((entry: string) => {
     setLog((entries) => [`${new Date().toLocaleTimeString()} ${entry}`, ...entries].slice(0, 50));
   }, []);
-  const handlers = logEvents(record);
-
-  const signing = useDropboxSign({ logLevel: 'info', testMode: true, ...handlers });
+  const props = {
+    ...(url ? { url, clientId: clientId.trim() } : { url: null }),
+    testMode: true,
+    logLevel: 'info' as const,
+    ...logEvents(record),
+    onOpen: ({ url }: { url: string }) => {
+      record(`open ${JSON.stringify({ url })}`);
+      setOpen(true);
+    },
+    onClose: () => {
+      record('close');
+      setOpen(false);
+      setUrl((current) => (current === url ? undefined : current));
+    },
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const clientId = (data.get('clientId') as string).trim();
-    const url = (data.get('url') as string).trim();
-    localStorage.setItem('clientId', clientId);
+    const nextUrl = (data.get('url') as string).trim();
+    localStorage.setItem('clientId', clientId.trim());
 
-    if (mode === 'hook') {
-      // Unmount a component session first so its close event is logged before the new open.
-      flushSync(() => setSession(null));
-      try {
-        signing.open(url, { clientId });
-      } catch (error) {
-        record(`error ${describe(error)}`);
-      }
-    } else {
-      signing.close();
-      // A new id remounts the component, so the same URL field can be submitted again.
-      setSession({ id: Date.now(), mode, url, clientId });
+    if (control === 'url') {
+      setUrl(nextUrl);
+      return;
+    }
+    try {
+      signing.current?.open(nextUrl, { clientId: clientId.trim() });
+    } catch (error) {
+      record(`error ${describe(error)}`);
     }
   };
 
   const close = () => {
-    signing.close();
-    setSession(null);
-  };
-
-  const renderSession = ({ id, mode, url, clientId }: Session) => {
-    const props = {
-      url,
-      clientId,
-      testMode: true,
-      logLevel: 'info' as const,
-      ...handlers,
-      onClose: () => {
-        record('close');
-        // onClose also fires when a replaced session unmounts. Clear only the session that closed.
-        setSession((current) => (current?.id === id ? null : current));
-      },
-    };
-
-    return (
-      <SessionBoundary key={id} onError={(error) => record(`error ${describe(error)}`)}>
-        {mode === 'modal' ? (
-          <DropboxSignModal {...props} />
-        ) : (
-          <DropboxSignInline {...props} className="inline-session" iframeTitle="Inline session" />
-        )}
-      </SessionBoundary>
-    );
+    if (control === 'ref') signing.current?.close();
+    else setUrl(undefined);
   };
 
   return (
@@ -139,14 +117,18 @@ function App() {
         All demos
       </a>
       <h1>Dropbox Sign Embedded for React</h1>
-      <p className="intro">Paste an embedded URL and client ID, then choose an integration.</p>
+      <p className="intro">
+        Use a fresh embedded URL for each signing session. Choose a component and how to open it.
+      </p>
 
       <form onSubmit={submit}>
         <label htmlFor="client-id">Client ID</label>
         <input
           id="client-id"
           name="clientId"
-          defaultValue={localStorage.getItem('clientId') ?? ''}
+          value={clientId}
+          onChange={(event) => setClientId(event.target.value)}
+          disabled={isOpen}
           autoComplete="off"
           required
         />
@@ -162,8 +144,8 @@ function App() {
           required
         />
 
-        <fieldset className="modes">
-          <legend>Integration</legend>
+        <fieldset className="modes" disabled={isOpen}>
+          <legend>Component</legend>
           {(Object.keys(modes) as Mode[]).map((value) => (
             <label key={value} className="mode">
               <input
@@ -178,20 +160,58 @@ function App() {
           ))}
         </fieldset>
 
+        <fieldset className="modes" disabled={isOpen}>
+          <legend>Control</legend>
+          <label className="mode">
+            <input
+              type="radio"
+              name="control"
+              checked={control === 'ref'}
+              onChange={() => setControl('ref')}
+            />
+            <code>{'ref.current.open(url, { clientId })'}</code>
+          </label>
+          <label className="mode">
+            <input
+              type="radio"
+              name="control"
+              checked={control === 'url'}
+              onChange={() => setControl('url')}
+            />
+            <code>url</code> prop
+          </label>
+        </fieldset>
+
         <div className="actions">
-          <button type="submit">Open</button>
-          <button
-            className="secondary"
-            type="button"
-            disabled={!signing.isOpen && !session}
-            onClick={close}
-          >
+          <button type="submit" disabled={isOpen}>
+            Open
+          </button>
+          <button className="secondary" type="button" disabled={!isOpen} onClick={close}>
             Close
           </button>
         </div>
       </form>
 
-      {session && renderSession(session)}
+      <SessionBoundary
+        key={resetCount}
+        onError={(error) => {
+          record(`error ${describe(error)}`);
+          setOpen(false);
+          setUrl(undefined);
+          setResetCount((count) => count + 1);
+        }}
+      >
+        {mode === 'modal' ? (
+          <DropboxSignModal {...props} ref={signing} />
+        ) : (
+          <DropboxSignInline
+            {...props}
+            ref={signing}
+            className={isOpen ? 'inline-session' : undefined}
+            iframeTitle="Inline session"
+          />
+        )}
+      </SessionBoundary>
 
       <section className="log" aria-label="Events">
         <h2>Events</h2>

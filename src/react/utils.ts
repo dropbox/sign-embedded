@@ -1,22 +1,32 @@
-import { eventTypes, type EventMap } from '../index';
-import type { DropboxSignEventHandlers } from './types';
+import { useEffect, useLayoutEffect } from 'react';
 
-export const handlerName = <K extends keyof EventMap>(event: K) =>
-  `on${event[0]!.toUpperCase()}${event.slice(1)}` as `on${Capitalize<K>}`;
+import { eventTypes, type EventMap } from '../base/events';
+import { sessionDefaults, type SigningSession } from '../base/signing-session';
+import type { DropboxSignEventHandlers, DropboxSignModalProps } from './types';
 
-export const withoutHandlers = <T extends DropboxSignEventHandlers>(options: T) => {
-  const result: DropboxSignEventHandlers = { ...options };
-  for (const event of Object.values(eventTypes)) {
-    delete result[handlerName(event)];
+export const useBrowserEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+const handlers = Object.values(eventTypes).map((event) => ({
+  event,
+  prop: `on${event[0]!.toUpperCase()}${event.slice(1)}` as keyof DropboxSignEventHandlers,
+}));
+
+export function defaultsFromProps({ url: _url, ...options }: DropboxSignModalProps) {
+  for (const { prop } of handlers) delete options[prop];
+  return sessionDefaults(options);
+}
+
+// Only the options are fixed for the session. Events use the latest committed callbacks.
+export function bindHandlers(
+  session: SigningSession,
+  latest: { current: DropboxSignEventHandlers },
+) {
+  for (const { event, prop } of handlers) {
+    session.on(event, (...args) => {
+      const handler = latest.current[prop] as
+        | ((...args: EventMap[typeof event]) => void)
+        | undefined;
+      handler?.(...args);
+    });
   }
-  return result as Omit<T, keyof DropboxSignEventHandlers>;
-};
-
-// Callers commonly pass whiteLabeling as a fresh object literal on each render.
-export const sameOption = (a: unknown, b: unknown): boolean => {
-  if (Object.is(a, b)) return true;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  return Object.keys({ ...left, ...right }).every((key) => Object.is(left[key], right[key]));
-};
+}
