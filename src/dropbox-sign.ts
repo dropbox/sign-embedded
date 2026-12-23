@@ -20,6 +20,8 @@ import { createLogger, type Logger } from './utils/logger';
 
 const CANCEL_REQUEST_TIMEOUT = 3_000;
 
+const viewportOverrides = new WeakMap<Element, { count: number; original: string | null }>();
+
 /** An option set to `undefined` keeps its default instead of overriding it. */
 const definedOptions = <T extends object>(options: T): T =>
   Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as T;
@@ -44,7 +46,7 @@ export class DropboxSign<
   #allowCancel = false;
   #element: HTMLElement | null = null;
   #iFrame: HTMLIFrameElement | null = null;
-  #originalViewportContent?: string;
+  #overriddenViewport: Element | null = null;
   #iframeURL?: URL;
   #initTimeout?: ReturnType<typeof setTimeout>;
   #cancelTimeout?: ReturnType<typeof setTimeout>;
@@ -286,41 +288,57 @@ export class DropboxSign<
 
   #setUpViewport(allowViewportOverride: boolean) {
     if (!allowViewportOverride) return;
+    if (this.#overriddenViewport) this.#restoreOriginalViewport();
 
     const viewport = document.querySelector('meta[name=viewport]');
+    if (!viewport) return;
 
-    if (viewport) {
-      const content = viewport.getAttribute('content') || '';
-      const newContentPairs = content
-        .split(',')
-        .map((pair) => pair.trim())
-        .filter(Boolean);
+    const existing = viewportOverrides.get(viewport);
+    if (existing) {
+      existing.count += 1;
+      this.#overriddenViewport = viewport;
+      return;
+    }
 
-      const maximumScaleIndex = newContentPairs.findIndex((pair) =>
-        /^maximum-scale\s*=/i.test(pair),
-      );
+    const original = viewport.getAttribute('content');
+    const content = original || '';
+    const newContentPairs = content
+      .split(',')
+      .map((pair) => pair.trim())
+      .filter(Boolean);
 
-      // Prevent browsers from automatically zooming into text fields
-      if (maximumScaleIndex === -1) {
-        newContentPairs.push('maximum-scale=1');
-      } else if (!/^maximum-scale\s*=\s*1(?:\.0+)?$/i.test(newContentPairs[maximumScaleIndex]!)) {
-        newContentPairs[maximumScaleIndex] = 'maximum-scale=1';
-      }
+    const maximumScaleIndex = newContentPairs.findIndex((pair) => /^maximum-scale\s*=/i.test(pair));
 
-      const newContent = newContentPairs.join(',');
-      if (newContent !== content) {
-        viewport.setAttribute('content', newContent);
-        this.#originalViewportContent = content;
-      }
+    // Prevent browsers from automatically zooming into text fields
+    if (maximumScaleIndex === -1) {
+      newContentPairs.push('maximum-scale=1');
+    } else if (!/^maximum-scale\s*=\s*1(?:\.0+)?$/i.test(newContentPairs[maximumScaleIndex]!)) {
+      newContentPairs[maximumScaleIndex] = 'maximum-scale=1';
+    }
+
+    const newContent = newContentPairs.join(',');
+    if (newContent !== content) {
+      viewport.setAttribute('content', newContent);
+      viewportOverrides.set(viewport, { count: 1, original });
+      this.#overriddenViewport = viewport;
     }
   }
 
   #restoreOriginalViewport() {
-    if (this.#originalViewportContent !== undefined) {
-      const viewport = document.querySelector('meta[name=viewport]');
-      viewport?.setAttribute('content', this.#originalViewportContent);
+    const viewport = this.#overriddenViewport;
+    if (!viewport) return;
+    this.#overriddenViewport = null;
 
-      this.#originalViewportContent = undefined;
+    const entry = viewportOverrides.get(viewport);
+    if (!entry) return;
+    entry.count -= 1;
+    if (entry.count === 0) {
+      viewportOverrides.delete(viewport);
+      if (entry.original === null) {
+        viewport.removeAttribute('content');
+      } else {
+        viewport.setAttribute('content', entry.original);
+      }
     }
   }
 
