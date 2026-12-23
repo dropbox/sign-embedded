@@ -3,7 +3,7 @@
 Embed Dropbox Sign signing, requesting, and template workflows in your web application. Includes
 TypeScript types and has zero runtime dependencies.
 
-> **Alpha preview** · [Report an issue](https://github.com/dropbox/sign-embedded/issues) · [Migrate from v2](#migrating-from-hellosign-embedded)
+> **Alpha preview** · [Report an issue](https://github.com/dropbox/sign-embedded/issues) · [Migrate from v1 or v2](#migrating-from-hellosign-embedded)
 
 ## Install
 
@@ -101,9 +101,9 @@ For apps without a bundler, serve the UMD bundle and stylesheet from `dist/`.
 
 ## Reference
 
-- [Options](docs/options.md) — defaults, per-session overrides, React refs, and test mode.
-- [Events](docs/events.md) — JavaScript events, React callbacks, payloads, and error handling.
-- [Styling](docs/styling.md) — CSS variables, default values, selectors, and theme examples.
+- [Options](docs/options.md): defaults, per-session overrides, React refs, and test mode.
+- [Events](docs/events.md): JavaScript events, React callbacks, payloads, and error handling.
+- [Styling](docs/styling.md): CSS variables, default values, selectors, and theme examples.
 
 Use client events to update the UI and server-side webhooks to confirm document status.
 
@@ -115,19 +115,23 @@ You can import the package and construct a client on the server. Call `open()` i
 
 ## Migrating from `hellosign-embedded`
 
-See the [changelog](CHANGELOG.md) for v2-to-v3 breaking changes. After installing
-`@dropbox/sign-embedded`, preview the v2 codemod and then apply it to your source directory.
+The recommended way to migrate from `hellosign-embedded` v1 or v2 is with the
+[bundled coding-agent skills](skills). After installing `@dropbox/sign-embedded`, add the skills to
+your coding agent and ask it to migrate your project:
+
+```sh
+npx skills add ./node_modules/@dropbox/sign-embedded
+```
+
+The v2 skill runs the bundled codemod and handles the remaining manual and runtime changes; the v1
+skill guides a step-by-step rewrite.
+
+If you prefer to migrate manually from v2, run the codemod directly and review each `REP` line
+alongside the [changelog](CHANGELOG.md):
 
 ```sh
 npx sign-embedded-migrate src --dry
 npx sign-embedded-migrate src
-```
-
-Review each `REP` line for manual changes. For guided v1 or v2 migration, install the
-[bundled coding-agent skills](skills).
-
-```sh
-npx skills add ./node_modules/@dropbox/sign-embedded
 ```
 
 ## Contributing
