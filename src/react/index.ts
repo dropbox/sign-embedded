@@ -1,11 +1,9 @@
 'use client';
 
 export { DropboxSignInline, DropboxSignModal } from './components';
-export { useDropboxSign } from './hooks';
 export type {
-  DropboxSignControls,
   DropboxSignEventHandlers,
+  DropboxSignHandle,
   DropboxSignInlineProps,
   DropboxSignModalProps,
-  UseDropboxSignOptions,
 } from './types';

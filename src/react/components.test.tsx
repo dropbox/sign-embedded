@@ -1,12 +1,12 @@
 import { screen } from '@testing-library/dom';
 import * as React from 'react';
 import { StrictMode, Suspense } from 'react';
-import { flushSync } from 'react-dom';
 import { describe, expect, expectTypeOf, test, vi } from 'vitest';
 
-import { DropboxSign, eventTypes, messageTypes, type EventMap } from '../index';
+import { DropboxSign, messageTypes } from '../index';
 import { DropboxSignInline, DropboxSignModal, type DropboxSignInlineProps } from './index';
-import { act, dispatch, host, props, render, root, setUpRoot, url } from './test-utils';
+import { getReactActivity } from './test-activity';
+import { act, dispatch, host, props, render, setUpRoot, url } from './test-utils';
 
 setUpRoot();
 
@@ -61,11 +61,13 @@ describe('React components', () => {
       const inline = Component === DropboxSignInline;
       const vanilla = new DropboxSign({ ...options, container: inline ? host : undefined });
       vanilla.open(url);
-      const expected = vanilla.element!.outerHTML;
+      const expected = vanilla.element!.cloneNode(true);
       vanilla.close();
       info.mockClear();
       await render(<Component {...options} url={url} />);
-      expect(document.querySelector('[data-dropbox-sign-container]')!.outerHTML).toBe(expected);
+      expect(document.querySelector('[data-dropbox-sign-container]')!.isEqualNode(expected)).toBe(
+        true,
+      );
       expect(info).toHaveBeenCalled();
     },
   );
@@ -112,54 +114,37 @@ describe('React components', () => {
     }
   });
 
-  test('keeps the current iframe and updates handlers when other props change', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const oldSign = vi.fn();
-    const newSign = vi.fn();
-    const { rerender } = await render(
-      <DropboxSignModal {...props} onSign={oldSign} locale="en-US" />,
-    );
-    const iframe = document.querySelector('iframe');
-    await rerender(
-      <DropboxSignModal
-        {...props}
-        onSign={newSign}
-        locale="pl-PL"
-        clientId="next-client"
-        whiteLabeling={{ primary_button_color: '#123456' }}
-      />,
-    );
-    expect(document.querySelector('iframe')).toBe(iframe);
-    dispatch(messageTypes.USER_SIGN_REQUEST, { signatureId: 'signature' });
-    expect(oldSign).not.toHaveBeenCalled();
-    expect(newSign).toHaveBeenCalledExactlyOnceWith({ signatureId: 'signature' });
-    await rerender(<DropboxSignModal {...props} />);
-    dispatch(messageTypes.USER_SIGN_REQUEST, { signatureId: 'signature' });
-    expect(newSign).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('ignored changes to clientId, locale, whiteLabeling'),
-    );
-  });
+  test.each([DropboxSignModal, DropboxSignInline])(
+    'uses new callbacks immediately and new options on the next session: %s',
+    async (Component) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const oldSign = vi.fn();
+      const newSign = vi.fn();
+      const { rerender } = await render(
+        <Component {...props} onSign={oldSign} iframeTitle="First document" locale="en-US" />,
+      );
+      const iframe = document.querySelector('iframe')!;
+      const src = iframe.src;
+      const updated = { ...props, iframeTitle: 'Next document', locale: 'pl-PL' as const };
+      await rerender(<Component {...updated} onSign={newSign} />);
+      expect(document.querySelector('iframe')).toBe(iframe);
+      expect(iframe.src).toBe(src);
+      expect(iframe.title).toBe('First document');
+      expect(warn).not.toHaveBeenCalled();
+      dispatch(messageTypes.USER_SIGN_REQUEST, { signatureId: 'signature' });
+      expect(oldSign).not.toHaveBeenCalled();
+      expect(newSign).toHaveBeenCalledExactlyOnceWith({ signatureId: 'signature' });
 
-  test('does not warn when only callbacks or equal option objects change', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const whiteLabeling = () => ({ primary_button_color: '#123456' });
-    const { rerender } = await render(
-      <DropboxSignModal {...props} whiteLabeling={whiteLabeling()} onSign={vi.fn()} />,
-    );
-    await rerender(
-      <DropboxSignModal {...props} whiteLabeling={whiteLabeling()} onSign={vi.fn()} />,
-    );
-    expect(warn).not.toHaveBeenCalled();
-  });
+      await rerender(<Component {...updated} />);
+      dispatch(messageTypes.USER_SIGN_REQUEST, { signatureId: 'signature' });
+      expect(newSign).toHaveBeenCalledTimes(1);
 
-  test('does not warn about option changes after the session closes', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { rerender } = await render(<DropboxSignModal {...props} />);
-    dispatch(messageTypes.USER_FINISH_REQUEST);
-    await rerender(<DropboxSignModal {...props} locale="pl-PL" />);
-    expect(warn).not.toHaveBeenCalled();
-  });
+      await rerender(<Component {...updated} url={url.replace('first', 'second')} />);
+      const next = document.querySelector('iframe')!;
+      expect(next.title).toBe('Next document');
+      expect(next.src).toContain('pl-PL');
+    },
+  );
 
   test('replaces the session only when URL changes and applies current options', async () => {
     const onClose = vi.fn();
@@ -193,7 +178,6 @@ describe('React components', () => {
   test.each([DropboxSignModal, DropboxSignInline])(
     'opens once in Strict Mode: %s',
     async (Component) => {
-      const open = vi.spyOn(DropboxSign.prototype, 'open');
       const onOpen = vi.fn();
       const onClose = vi.fn();
       await render(
@@ -201,20 +185,24 @@ describe('React components', () => {
           <Component {...props} onOpen={onOpen} onClose={onClose} />
         </StrictMode>,
       );
-      expect(open).toHaveBeenCalledTimes(1);
       expect(onOpen).toHaveBeenCalledTimes(1);
       expect(onClose).not.toHaveBeenCalled();
       expect(document.querySelectorAll('iframe')).toHaveLength(1);
     },
   );
 
-  test('does not open if unmounted before the deferred setup', async () => {
-    const open = vi.spyOn(DropboxSign.prototype, 'open');
-    await act(async () => {
-      flushSync(() => root.render(<DropboxSignModal {...props} />));
-      root.unmount();
-    });
-    expect(open).not.toHaveBeenCalled();
+  test('keeps an inline session in a detached Strict Mode root until unmount', async () => {
+    host.remove();
+    const onClose = vi.fn();
+    const view = await render(
+      <StrictMode>
+        <DropboxSignInline {...props} onClose={onClose} />
+      </StrictMode>,
+    );
+    expect(host.querySelector('iframe')).not.toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   test('removes browser listeners and restores the viewport after initialization', async () => {
@@ -259,39 +247,200 @@ describe('React components', () => {
     }
   });
 
-  const { Activity } = React as typeof React & {
-    Activity?: React.ComponentType<{ mode: 'hidden' | 'visible'; children?: React.ReactNode }>;
-  };
-  test.skipIf(!Activity)('does not reopen a used URL when an Activity is revealed', async () => {
-    const ActivityBoundary = Activity!;
-    const open = vi.spyOn(DropboxSign.prototype, 'open');
-    const view = await render(
-      <ActivityBoundary mode="visible">
-        <DropboxSignModal {...props} />
-      </ActivityBoundary>,
+  const Activity = getReactActivity();
+  test.skipIf(!Activity)('cleans up a hidden iframe without a global ShadowRoot', async () => {
+    const Boundary = Activity!;
+    const onClose = vi.fn();
+    const page = (mode: 'visible' | 'hidden') => (
+      <Boundary mode={mode}>
+        <DropboxSignInline {...props} onClose={onClose} />
+      </Boundary>
     );
-    expect(document.querySelector('iframe')).not.toBeNull();
-    await view.rerender(
-      <ActivityBoundary mode="hidden">
-        <DropboxSignModal {...props} />
-      </ActivityBoundary>,
-    );
-    expect(document.querySelector('iframe')).toBeNull();
-    await view.rerender(
-      <ActivityBoundary mode="visible">
-        <DropboxSignModal {...props} />
-      </ActivityBoundary>,
-    );
-    expect(document.querySelector('iframe')).toBeNull();
-    expect(open).toHaveBeenCalledTimes(1);
+    const view = await render(page('visible'));
+    vi.stubGlobal('ShadowRoot', undefined);
+    try {
+      await view.rerender(page('hidden'));
+      expect(onClose).not.toHaveBeenCalled();
+      await view.unmount();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
-  test('forwards container attributes and a ref to the inline container', async () => {
+  test.skipIf(!Activity).each([DropboxSignModal, DropboxSignInline])(
+    'clearing a hidden URL releases the frame, viewport and unload prompt: %s',
+    async (Component) => {
+      const Boundary = Activity!;
+      const viewport = document.createElement('meta');
+      viewport.name = 'viewport';
+      viewport.content = 'width=device-width';
+      document.head.append(viewport);
+      const onClose = vi.fn();
+      const page = (mode: 'visible' | 'hidden', currentUrl?: string) => (
+        <Boundary mode={mode}>
+          <Component {...props} url={currentUrl} onClose={onClose} allowViewportOverride />
+        </Boundary>
+      );
+      try {
+        const view = await render(page('visible', url));
+        dispatch(messageTypes.APP_INITIALIZE);
+        expect(viewport.content).toContain('maximum-scale=1');
+        await view.rerender(page('hidden', url));
+        expect(viewport.content).toBe('width=device-width');
+        expect(onClose).not.toHaveBeenCalled();
+        await view.rerender(page('visible', url));
+        expect(viewport.content).toContain('maximum-scale=1');
+        await view.rerender(page('hidden', url));
+        await view.rerender(page('hidden'));
+        expect(document.querySelector('iframe')).toBeNull();
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+        await view.rerender(page('visible'));
+        expect(document.querySelector('iframe')).toBeNull();
+      } finally {
+        viewport.remove();
+      }
+    },
+  );
+
+  test.skipIf(!Activity)(
+    'only loads the latest URL when a hidden Activity is revealed',
+    async () => {
+      const Boundary = Activity!;
+      const onOpen = vi.fn();
+      const onClose = vi.fn();
+      const page = (mode: 'visible' | 'hidden', signUrl: string) => (
+        <Boundary mode={mode}>
+          <DropboxSignInline {...props} url={signUrl} onOpen={onOpen} onClose={onClose} />
+        </Boundary>
+      );
+      const view = await render(page('hidden', url));
+      expect(onOpen).not.toHaveBeenCalled();
+      await view.rerender(page('visible', url));
+      const first = document.querySelector('iframe')!;
+      const next = url.replace('first', 'second');
+      await view.rerender(page('hidden', url));
+      await view.rerender(page('hidden', next));
+      expect(first.isConnected).toBe(false);
+      expect(document.querySelector('iframe')).toBeNull();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      await view.rerender(page('visible', next));
+      expect(document.querySelector('iframe')!.src).toContain('second');
+      expect(onOpen).toHaveBeenCalledTimes(2);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test.skipIf(!Activity).each([undefined, url])(
+    'recognizes a new request for the same edit URL after a hidden change to %s',
+    async (intermediateUrl) => {
+      const Boundary = Activity!;
+      const editUrl = 'https://app.hellosign.com/editor/embeddedTemplate?token=edit';
+      const onOpen = vi.fn();
+      const page = (mode: 'visible' | 'hidden', currentUrl?: string) => (
+        <Boundary mode={mode}>
+          <DropboxSignInline {...props} url={currentUrl} onOpen={onOpen} />
+        </Boundary>
+      );
+
+      const view = await render(page('visible', editUrl));
+      const first = document.querySelector('iframe')!;
+      await view.rerender(page('hidden', intermediateUrl));
+      expect(first.isConnected).toBe(false);
+      expect(onOpen).toHaveBeenCalledTimes(1);
+
+      await view.rerender(page('visible', editUrl));
+      expect(document.querySelector('iframe')!.src).toContain('token=edit');
+      expect(onOpen).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  test.skipIf(!Activity)(
+    'keeps the last visible callbacks while hidden and updates them on reveal',
+    async () => {
+      const Boundary = Activity!;
+      const first = vi.fn();
+      const next = vi.fn();
+      const page = (mode: 'visible' | 'hidden', onMessage: () => void) => (
+        <Boundary mode={mode}>
+          <DropboxSignInline {...props} onMessage={onMessage} />
+        </Boundary>
+      );
+      const view = await render(page('visible', first));
+      await view.rerender(page('hidden', next));
+      dispatch(messageTypes.APP_INITIALIZE);
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(next).not.toHaveBeenCalled();
+      await view.rerender(page('visible', next));
+      dispatch(messageTypes.USER_SIGN_REQUEST, { signatureId: 'signature' });
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(next).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test.skipIf(!Activity)(
+    'handles initialization and completion while Activity is hidden',
+    async () => {
+      const Boundary = Activity!;
+      const onOpen = vi.fn();
+      const onReady = vi.fn();
+      const onFinish = vi.fn();
+      const onClose = vi.fn();
+      const page = (mode: 'visible' | 'hidden') => (
+        <Boundary mode={mode}>
+          <DropboxSignInline
+            {...props}
+            onOpen={onOpen}
+            onReady={onReady}
+            onFinish={onFinish}
+            onClose={onClose}
+          />
+        </Boundary>
+      );
+      const view = await render(page('visible'));
+      await view.rerender(page('hidden'));
+      dispatch(messageTypes.APP_INITIALIZE);
+      expect(onReady).toHaveBeenCalledTimes(1);
+      dispatch(messageTypes.USER_FINISH_REQUEST);
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      await act(async () => {});
+      expect(document.querySelector('iframe')).toBeNull();
+      await view.rerender(page('visible'));
+      expect(document.querySelector('iframe')).toBeNull();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('shares the viewport override with a concurrent vanilla session', async () => {
+    const viewport = document.createElement('meta');
+    viewport.name = 'viewport';
+    viewport.content = 'width=device-width';
+    document.head.append(viewport);
+    const vanilla = new DropboxSign({ clientId: props.clientId, allowViewportOverride: true });
+    try {
+      vanilla.open(url);
+      const view = await render(
+        <DropboxSignInline {...props} url={url.replace('first', 'second')} allowViewportOverride />,
+      );
+      vanilla.close();
+      expect(viewport.content).toContain('maximum-scale=1');
+      await view.unmount();
+      expect(viewport.content).toBe('width=device-width');
+    } finally {
+      vanilla.close();
+      viewport.remove();
+    }
+  });
+
+  test('forwards container attributes and containerRef to the inline container', async () => {
     const ref = React.createRef<HTMLDivElement>();
     await render(
       <DropboxSignInline
         {...props}
-        ref={ref}
+        containerRef={ref}
         containerProps={{ id: 'signing', 'aria-busy': true, 'data-testid': 'signing-area' }}
       />,
     );
@@ -338,6 +487,65 @@ describe('React components', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  test.each([false, true])(
+    'opens after a Suspense fallback interrupts the initial mount (Strict Mode: %s)',
+    async (strict) => {
+      let triggered = false;
+      let suspended: Promise<void> | null = null;
+      let resolve = () => {};
+      const onOpen = vi.fn();
+      const onClose = vi.fn();
+
+      function Sibling({ onMount }: { onMount: () => void }) {
+        if (suspended) throw suspended;
+        React.useLayoutEffect(() => {
+          onMount();
+        }, [onMount]);
+        return null;
+      }
+
+      function App() {
+        const [, setTick] = React.useState(0);
+        const onMount = React.useCallback(() => {
+          if (triggered) return;
+          triggered = true;
+          suspended = new Promise<void>((done) => {
+            resolve = () => {
+              suspended = null;
+              done();
+            };
+          });
+          setTick((tick) => tick + 1);
+        }, []);
+
+        return (
+          <Suspense fallback={<p>Loading</p>}>
+            <DropboxSignInline {...props} onOpen={onOpen} onClose={onClose} />
+            <Sibling onMount={onMount} />
+          </Suspense>
+        );
+      }
+
+      await render(
+        strict ? (
+          <StrictMode>
+            <App />
+          </StrictMode>
+        ) : (
+          <App />
+        ),
+      );
+      expect(host.textContent).toBe('Loading');
+      // React 17 keeps layout effects mounted during a Suspense fallback.
+      expect(onOpen).toHaveBeenCalledTimes(React.version.startsWith('17.') ? 1 : 0);
+
+      await act(async () => resolve());
+      expect(document.querySelectorAll('iframe')).toHaveLength(1);
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+    },
+  );
+
   test('does not reopen a completed flow during a parent render', async () => {
     const onFinish = vi.fn();
     const onClose = vi.fn();
@@ -351,21 +559,46 @@ describe('React components', () => {
     expect(document.querySelector('iframe')).toBeNull();
   });
 
-  test.each(Object.values(eventTypes))(
-    'forwards the %s event without changing arguments',
-    async (event) => {
-      const open = vi.spyOn(DropboxSign.prototype, 'open');
-      const callback = vi.fn();
-      const name = `on${event[0]!.toUpperCase()}${event.slice(1)}`;
-      await render(<DropboxSignModal {...props} {...{ [name]: callback }} />);
-      callback.mockClear();
-      const client = open.mock.instances[0]! as DropboxSign<string>;
-      const args = ['cancel', 'close', 'finish', 'ready'].includes(event)
-        ? []
-        : [{ example: event }];
-      // Deliberately use a sentinel payload: the wrapper must not normalize core event arguments.
-      client.emit(event, ...(args as EventMap[typeof event]));
-      expect(callback).toHaveBeenCalledExactlyOnceWith(...args);
-    },
-  );
+  test.each([
+    ['onCreateTemplate', messageTypes.USER_CREATE_TEMPLATE],
+    ['onDecline', messageTypes.USER_DECLINE_REQUEST],
+    ['onError', messageTypes.APP_ERROR],
+    ['onReassign', messageTypes.USER_REASSIGN_REQUEST],
+    ['onSend', messageTypes.USER_SEND_REQUEST],
+    ['onSign', messageTypes.USER_SIGN_REQUEST],
+  ] as const)('forwards the original payload to %s', async (name, type) => {
+    const callback = vi.fn();
+    const onMessage = vi.fn();
+    const payload = { example: type };
+    await render(<DropboxSignModal {...props} {...{ [name]: callback }} onMessage={onMessage} />);
+    dispatch(type, payload);
+    expect(callback).toHaveBeenCalledExactlyOnceWith(payload);
+    expect(onMessage).toHaveBeenCalledExactlyOnceWith({ type, payload });
+  });
+
+  test.each([
+    ['onCancel', messageTypes.USER_CANCEL_REQUEST],
+    ['onFinish', messageTypes.USER_FINISH_REQUEST],
+  ] as const)('forwards %s and closes without extra arguments', async (name, type) => {
+    const callback = vi.fn();
+    const onOpen = vi.fn();
+    const onReady = vi.fn();
+    const onClose = vi.fn();
+    await render(
+      <DropboxSignModal
+        {...props}
+        {...{ [name]: callback }}
+        onOpen={onOpen}
+        onReady={onReady}
+        onClose={onClose}
+      />,
+    );
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith({ url: document.querySelector('iframe')!.src });
+    dispatch(messageTypes.APP_INITIALIZE);
+    expect(onReady).toHaveBeenCalledExactlyOnceWith();
+    dispatch(type);
+    expect(callback).toHaveBeenCalledExactlyOnceWith();
+    expect(onClose).toHaveBeenCalledExactlyOnceWith();
+    expect(document.querySelector('iframe')).toBeNull();
+  });
 });
