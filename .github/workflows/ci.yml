@@ -46,11 +46,21 @@ jobs:
       - env:
           REACT_MAJOR: ${{ matrix.react }}
         run: yarn add -D "react@${REACT_MAJOR}" "react-dom@${REACT_MAJOR}" "@types/react@${REACT_MAJOR}" "@types/react-dom@${REACT_MAJOR}"
-      # The React 19 demo imports react-dom/client, which React 17 types do not provide.
+      # The demo uses react-dom/client, which React 17 does not provide.
       - if: matrix.react == 17
         run: rm -r demo/react
       - run: yarn typecheck
       - run: yarn test:react
-      - run: yarn build
-      # Smoke-test the built React entry and package.json exports in plain Node for each React major.
-      - run: node --input-type=module -e "await import('@dropbox/sign-embedded/react')"
+      - run: yarn playwright install --with-deps chromium
+      - name: Build and test the React package in Chromium
+        run: yarn test:browser
+      # Exercise compiled JSX too. The source tests use a different JSX transform.
+      - run: |
+          node --input-type=module <<'JS'
+          import { createRequire } from 'node:module';
+          import { createElement } from 'react';
+          import { DropboxSignInline } from '@dropbox/sign-embedded/react';
+          // React 17 has no ESM subpath export for react-dom/server.
+          const { renderToString } = createRequire(import.meta.url)('react-dom/server');
+          renderToString(createElement(DropboxSignInline, { clientId: 'test' }));
+          JS
