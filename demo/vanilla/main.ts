@@ -8,36 +8,34 @@ const status = document.querySelector<HTMLParagraphElement>('#status')!;
 
 clientId.defaultValue = localStorage.getItem('clientId') ?? '';
 
-let embedded: DropboxSign<string> | undefined;
+const client = new DropboxSign({ testMode: true });
 
-const setStatus = (message: string) => {
-  status.textContent = message;
-};
+client.on('open', () => {
+  closeButton.disabled = false;
+  status.textContent = 'Open';
+});
+client.on('ready', () => {
+  status.textContent = 'Ready';
+});
+client.on('error', ({ code }) => {
+  status.textContent = `Error: ${code}`;
+});
+client.on('close', () => {
+  closeButton.disabled = true;
+  status.textContent = 'Closed';
+});
 
 form.addEventListener('submit', (event) => {
-  localStorage.setItem('clientId', clientId.value);
   event.preventDefault();
+  const id = clientId.value.trim();
+  localStorage.setItem('clientId', id);
 
   try {
-    embedded?.close();
-    embedded = new DropboxSign({ clientId: clientId.value.trim(), logLevel: 'info' });
-
-    embedded.on('open', () => {
-      closeButton.disabled = false;
-      setStatus('Open');
-    });
-
-    embedded.on('ready', () => setStatus('Ready'));
-    embedded.on('error', ({ code }) => setStatus(`Error: ${code}`));
-    embedded.on('close', () => {
-      closeButton.disabled = true;
-      setStatus('Closed');
-    });
-
-    embedded.open(embedUrl.value.trim(), { testMode: true });
+    client.open(embedUrl.value.trim(), { clientId: id });
+    embedUrl.value = '';
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : String(error));
+    status.textContent = error instanceof Error ? error.message : String(error);
   }
 });
 
-closeButton.addEventListener('click', () => embedded?.close());
+closeButton.addEventListener('click', () => client.close());
