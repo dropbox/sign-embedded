@@ -500,6 +500,33 @@ describe('DropboxSign', () => {
     test('allows viewport override when the page has no viewport element', () => {
       expect(() => openClient(mockSignURL, { allowViewportOverride: true })).not.toThrow();
     });
+
+    test('restores the viewport only after the last overlapping session closes', () => {
+      const viewport = addViewport('width=device-width');
+      const second = new DropboxSign({ clientId: mockGuid });
+
+      openClient(mockSignURL, { allowViewportOverride: true });
+      second.open(mockSignURL, { allowViewportOverride: true });
+      expect(viewport.content).toBe('width=device-width,maximum-scale=1');
+
+      client.close();
+      expect(viewport.content).toBe('width=device-width,maximum-scale=1');
+
+      second.close();
+      expect(viewport.content).toBe('width=device-width');
+    });
+
+    test('removes content attribute on close if the viewport originally had none', () => {
+      const viewport = document.createElement('meta');
+      viewport.name = 'viewport';
+      document.head.appendChild(viewport);
+
+      openClient(mockSignURL, { allowViewportOverride: true });
+      expect(viewport.getAttribute('content')).toBe('maximum-scale=1');
+
+      client.close();
+      expect(viewport.hasAttribute('content')).toBe(false);
+    });
   });
 
   describe('workflows', () => {
