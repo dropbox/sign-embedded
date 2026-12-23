@@ -9,7 +9,7 @@ import {
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
-import { eventTypes } from '../../src/index';
+import { eventTypes } from '../../src/base/events';
 import {
   DropboxSignInline,
   DropboxSignModal,

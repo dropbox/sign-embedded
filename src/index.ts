@@ -1,13 +1,13 @@
-export { DropboxSign } from './dropbox-sign';
+export { DropboxSign } from './vanilla/dropbox-sign';
 
-export type { DropboxSignOptions, OpenOptions, WhiteLabelingOptions } from './config';
+export type { DropboxSignOptions, OpenOptions, WhiteLabelingOptions } from './base/config';
 export {
   classnames as signClassnames,
   dataAttributes as signDataAttributes,
   iframeName as signIframeName,
-} from './create-iframe';
-export * from './events';
-export { locales, type Locale } from './locales';
+} from './base/iframe-attributes';
+export * from './base/events';
+export { locales, type Locale } from './base/locales';
 export {
   type IncomingMessage,
   type IncomingMessagePayloads,
@@ -15,5 +15,5 @@ export {
   messageTypes,
   type OutgoingMessage,
   type OutgoingMessagePayloads,
-} from './messages';
-export type { LogLevel } from './utils/logger';
+} from './base/messages';
+export type { LogLevel } from './base/utils/logger';

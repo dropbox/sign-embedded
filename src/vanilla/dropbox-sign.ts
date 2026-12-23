@@ -3,20 +3,20 @@ import type {
   DropboxSignOpenArguments,
   FinalConfig,
   OpenOptions,
-} from './config';
-import { validateConfig } from './config';
-import { createInlineIframe, createModalIframe } from './create-iframe';
-import type { EventMap } from './events';
-import { getIframeUrl } from './get-iframe-url';
+} from '../base/config';
+import { validateConfig } from '../base/config';
+import type { EventMap } from '../base/events';
+import { getIframeUrl } from '../base/get-iframe-url';
 import {
   isIncomingMessage,
   isMessageEvent,
   messageTypes,
   type IncomingMessage,
   type OutgoingMessage,
-} from './messages';
-import { EventEmitter } from './utils/event-emitter';
-import { createLogger, type Logger } from './utils/logger';
+} from '../base/messages';
+import { EventEmitter } from '../base/utils/event-emitter';
+import { createLogger, type Logger } from '../base/utils/logger';
+import { createInlineIframe, createModalIframe } from './create-iframe';
 
 const CANCEL_REQUEST_TIMEOUT = 3_000;
 

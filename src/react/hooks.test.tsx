@@ -3,7 +3,7 @@ import * as React from 'react';
 import { StrictMode } from 'react';
 import { describe, expect, expectTypeOf, test, vi } from 'vitest';
 
-import { messageTypes } from '../index';
+import { messageTypes } from '../base/messages';
 import { useDropboxSign, type DropboxSignControls, type UseDropboxSignOptions } from './index';
 import { act, dispatch, host, props, render, renderHook, run, setUpRoot, url } from './test-utils';
 
